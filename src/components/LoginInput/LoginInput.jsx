@@ -14,7 +14,6 @@ export default function LoginInput() {
   const dispatch = useDispatch();
 
   function handleLogin(e) {
-    console.log(localStorage);
     e.preventDefault();
     if (!email || !password) {
       setMessage("Please enter both email and password!");
