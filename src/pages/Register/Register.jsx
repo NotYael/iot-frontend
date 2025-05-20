@@ -15,37 +15,51 @@ export default function Register() {
   async function handleRegister(e) {
     e.preventDefault();
     const allFieldsFilled = await checkAllFields();
+    if (!allFieldsFilled) return;
+
     const emailValid = await isValidEmail(email);
+    if (!emailValid) return;
+
     const passwordMatch = await checkPassword();
+    if (!passwordMatch) return;
+
+    const emailNotTaken = await checkEmailTaken();
+    if (!emailNotTaken) return;
+
+    const rfidNotTaken = await checkRfidTaken();
+    if (!rfidNotTaken) return;
+
     const passwordHashed = await hashPassword(password);
 
-    if (allFieldsFilled && emailValid && passwordMatch) {
-      try {
-        const response = await axios.post(
-          `${process.env.REACT_APP_BACKEND_API_URL}/add_user`,
-          {
-            name: name,
-            email: email,
-            password: passwordHashed,
-            rfid: rfid,
-            balance: 0, // Hard coded since new user has 0 balance
-            permission: 0,
-          }
-        );
-        if (response.status === 200) {
-          setMessage("User registered successfully!");
-          setTimeout(() => {
-            setMessage("");
-          }, 3000);
-        } else {
-          setMessage("Error registering user!");
-          setTimeout(() => {
-            setMessage("");
-          }, 3000);
+    try {
+      const response = await axios.post(
+        `${process.env.REACT_APP_BACKEND_API_URL}/add_user`,
+        {
+          name: name,
+          email: email,
+          password: passwordHashed,
+          rfid: rfid,
+          balance: 0,
+          permission: 0,
         }
-      } catch (error) {
-        console.error("Error registering user:", error);
+      );
+      if (response.status === 200) {
+        setMessage("User registered successfully!");
+        setTimeout(() => {
+          setMessage("");
+        }, 3000);
+      } else {
+        setMessage("Error registering user!");
+        setTimeout(() => {
+          setMessage("");
+        }, 3000);
       }
+    } catch (error) {
+      console.error("Error registering user:", error);
+      setMessage("Error registering user!");
+      setTimeout(() => {
+        setMessage("");
+      }, 3000);
     }
   }
 
@@ -61,23 +75,96 @@ export default function Register() {
     return true;
   }
 
-  // Function to check if user not taken
-  // Idk if still needed, but just in case
-  // async function checkUserTaken() {
-  //     try {
-  //         const response = await axios.get(`${process.env.REACT_APP_BACKEND_API_URL}/user?email=${email}`);
-  //         if (response.data.length > 0) {
-  //             setError("Email already taken!");
-  //             setTimeout(() => {
-  //                 setError("");
-  //             }, 3000);
-  //             return false;
-  //         }
-  //         return true;
-  //     } catch (error) {
-  //         console.error("Error checking user:", error);
-  //     }
-  // }
+  async function checkEmailTaken() {
+    try {
+      const response = await axios.get(
+        `${process.env.REACT_APP_BACKEND_API_URL}/get_user?email=${email}`,
+        {
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "Access-Control-Allow-Origin": "*",
+          },
+        }
+      );
+
+      // Check if response.data exists and has any entries
+      if (
+        response.data &&
+        Array.isArray(response.data) &&
+        response.data.length > 0
+      ) {
+        setMessage("Email already taken!");
+        setTimeout(() => {
+          setMessage("");
+        }, 3000);
+        return false;
+      }
+
+      // If we get a 404 or empty array, email is available
+      if (
+        response.status === 404 ||
+        (Array.isArray(response.data) && response.data.length === 0)
+      ) {
+        return true;
+      }
+
+      return true;
+    } catch (error) {
+      console.error("Error checking email:", error);
+      console.error("Error details:", error.response || error.message);
+
+      // If we get a 404, that means the email is available
+      if (error.response && error.response.status === 404) {
+        return true;
+      }
+
+      setMessage("Error checking email. Please try again.");
+      setTimeout(() => {
+        setMessage("");
+      }, 3000);
+      return false;
+    }
+  }
+
+  async function checkRfidTaken() {
+    try {
+      const response = await axios.get(
+        `${process.env.REACT_APP_BACKEND_API_URL}/get_user_by_rfid?rfid=${rfid}`,
+        {
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "Access-Control-Allow-Origin": "*",
+          },
+        }
+      );
+      if (response.data && response.data.length > 0) {
+        setMessage("RFID already taken!");
+        setTimeout(() => {
+          setMessage("");
+        }, 3000);
+        return false;
+      }
+      return true;
+    } catch (error) {
+      if (
+        error.response &&
+        error.response.status === 404 &&
+        error.response.data.error === "RFID mapping not found"
+      ) {
+        return true;
+      }
+
+      console.error("Error checking RFID:", error);
+      console.error("Error details:", error.response || error.message);
+      setMessage("Error checking RFID. Please try again.");
+      setTimeout(() => {
+        setMessage("");
+      }, 3000);
+      return false;
+    }
+  }
 
   async function isValidEmail(email) {
     const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

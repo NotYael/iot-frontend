@@ -44,7 +44,7 @@ export default function LoginInput() {
         }
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
         setMessage("Error logging in!");
         setTimeout(() => {
           setMessage("");
