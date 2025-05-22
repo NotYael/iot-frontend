@@ -8,12 +8,16 @@ import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { clearUser } from "../../store/userSlice";
+import useSocketBalance from "../../hooks/useSocketBalance";
 
 function Cashback() {
   const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [selectedVoucher, setSelectedVoucher] = useState(null);
+
+  // Initialize socket connection after login
+  useSocketBalance();
 
   const handleRedeemVoucher = (voucher) => {
     setSelectedVoucher(voucher);
